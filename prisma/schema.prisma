@@ -1,0 +1,136 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  ADMIN
+  AGENT
+}
+
+enum CallStatus {
+  PENDING
+  COMPLETED
+  FOLLOW_UP
+  INTERESTED
+  NOT_INTERESTED
+  REGISTERED
+}
+
+model User {
+  id            String   @id @default(uuid())
+  email         String   @unique
+  password      String
+  firstName     String
+  lastName      String
+  phone         String?
+  avatar        String?
+  role          Role     @default(AGENT)
+  isActive      Boolean  @default(true)
+  teamId        String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  calls         Call[]
+  notes         Note[]
+  activityLogs  ActivityLog[]
+  refreshTokens RefreshToken[]
+  assignedContacts Contact[] @relation("AssignedTo")
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@map("refresh_tokens")
+}
+
+model Contact {
+  id            String   @id @default(uuid())
+  firstName     String
+  lastName      String
+  email         String?
+  phone         String?
+  company       String?
+  position      String?
+  school        String?
+  source        String?
+  assignedToId  String?
+  assignedTo    User?    @relation("AssignedTo", fields: [assignedToId], references: [id])
+  status        CallStatus @default(PENDING)
+  interestLevel String?    // e.g., "High", "Medium", "Low"
+  registrationDate DateTime?
+  tags          String[]
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  calls         Call[]
+  notes         Note[]
+
+  @@index([assignedToId])
+  @@map("contacts")
+}
+
+model Call {
+  id          String     @id @default(uuid())
+  contactId   String
+  contact     Contact    @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User       @relation(fields: [userId], references: [id])
+  status      CallStatus @default(PENDING)
+  duration    Int?       // in seconds
+  notes       Note[]
+  scheduledAt DateTime?
+  followUpAt  DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([userId])
+  @@index([contactId])
+  @@index([status])
+  @@map("calls")
+}
+
+model Note {
+  id        String   @id @default(uuid())
+  content   String
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  contactId String?
+  contact   Contact? @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  callId    String?
+  call      Call?    @relation(fields: [callId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([contactId])
+  @@index([callId])
+  @@map("notes")
+}
+
+model ActivityLog {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  action      String
+  entity      String?
+  entityId    String?
+  description String?
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("activity_logs")
+}
